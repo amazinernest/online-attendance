@@ -1,4 +1,5 @@
 'use client'
+import GoogleAccess from './google-access'
 import {useState} from 'react'
 import {BookOpenCheck,ArrowRight} from 'lucide-react'
 export default function Access({mode}:{mode:'login'|'register'|'recover'}){
@@ -11,6 +12,7 @@ export default function Access({mode}:{mode:'login'|'register'|'recover'}){
  {code?<><h2>Save your recovery code</h2><p>Keep this code somewhere private. You’ll need it to reset your password. It works once and won’t be shown again.</p><code>{code}</code><a className="button" href="/">Open dashboard <ArrowRight/></a></>:<>
  <h2>{title}</h2>
  {join&&<p>Create your own private class register. Students only need a class link.</p>}
+ {mode!=='recover'&&<GoogleAccess/>}
  <form onSubmit={async e=>{
  e.preventDefault();E('')
  const fields=Object.fromEntries(new FormData(e.currentTarget))

@@ -1,3 +1,4 @@
+import {createRemoteJWKSet,jwtVerify} from 'jose'
 import { NextRequest, NextResponse } from 'next/server'
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import {processRequest,rpc} from './register'
@@ -46,12 +47,52 @@ async function authenticate(req:NextRequest,b:Record<string,unknown>){
  if(!result.ok)return reply({error:action==='register'?'Unable to register. If you already have an account, sign in.':'Check your email address and recovery code.'})
  return withCookie({ok:true,code},token)
 }
+const keys=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
+const challenge='__Host-google-login'
+async function googleLogin(req:NextRequest,b:Record<string,unknown>){
+ const audience=process.env.GOOGLE_CLIENT_ID
+ const nonce=req.cookies.get(challenge)?.value
+ const invalid=()=>reply({error:'Google sign-in expired. Refresh and try again.'})
+ if(!audience||!nonce||typeof b.credential!=='string')return invalid()
+ let claims
+ try{
+ const {payload}=await jwtVerify(b.credential,keys,{issuer:['accounts.google.com','https://accounts.google.com'],audience,algorithms:['RS256'],requiredClaims:['exp','iat','sub','email','nonce'],maxTokenAge:'10m'})
+ claims=payload
+ }catch{return invalid()}
+ if(claims.nonce!==hex(nonce)||!claims.sub||typeof claims.email!=='string'||claims.email_verified!==true)return invalid()
+ const email=claims.email.trim().toLowerCase(),subject=claims.sub
+ const fullname=String(claims.name||email.split('@')[0]).trim().slice(0,100)
+ const {hash}=await run('auth_google_check',{email,subject})
+ if(typeof hash==='string'){
+ if(hash==='google-only')return reply({error:'Sign in with the original Google account.'})
+ if(!b.password)return reply({link:true,email})
+ const ip=req.headers.get('x-vercel-forwarded-for')||req.headers.get('x-real-ip')||'local'
+ if(!(await run('auth_limit',{mail:hex('mail:'+email),ip:hex('ip:'+ip)})).ok)return reply({error:'Please wait 10 minutes before trying again.'})
+ const [salt,digest]=hash.split(':')
+ if(typeof b.password!=='string'||b.password.length>256||!digest||!timingSafeEqual(await derive(b.password,salt),Buffer.from(digest,'hex')))return reply({error:'The current password is incorrect.'})
+ }
+ const token=random()
+ const result=await run('auth_google',{email,subject,fullname,hash,session:hex(token),nonce:hex(nonce)})
+ if(!result.ok)return invalid()
+ const res=withCookie({ok:true},token)
+ res.cookies.set(challenge,'',{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:0})
+ return res
+}
 export async function POST(req:NextRequest){
  try{
  if(!req.headers.get('content-type')?.startsWith('application/json')||req.headers.get('sec-fetch-site')==='cross-site'||(req.headers.has('origin')&&new URL(req.headers.get('origin')!).host!==req.headers.get('host')))return reply({error:'Invalid origin.'},403)
  const raw=await req.text()
  if(raw.length>10000)return reply({error:'Form too large.'},400)
  const b=JSON.parse(raw)
+ if(b?.action==='google-start'){
+ const client=process.env.GOOGLE_CLIENT_ID
+ if(!client)return reply({enabled:false})
+ const nonce=random()
+ const res=reply({client,nonce:hex(nonce)})
+ res.cookies.set(challenge,nonce,{secure:true,httpOnly:true,sameSite:'strict',path:'/',maxAge:900})
+ return res
+ }
+ if(b?.action==='google')return await googleLogin(req,b)
  if(['login','register','recover'].includes(b?.action))return await authenticate(req,b)
  const token=req.cookies.get(cookie)?.value
  const session=token?hex(token):undefined
