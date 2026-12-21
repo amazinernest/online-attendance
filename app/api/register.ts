@@ -15,13 +15,17 @@ export async function processRequest(config:Config,user:string|undefined,b:any){
  if(id&&!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return error('Invalid class link.')
  const slug=clean(b.slug).toLowerCase()||null
  if(slug&&!/^[a-z0-9][a-z0-9-]{2,46}[a-z0-9]$/.test(slug))return error('Use 4–48 letters, digits or hyphens. Start and end with a letter or digit.')
- if(action==='student')return rpc(config,{action,id,slug})
+ if(action==='student')return rpc(config,{action,id,slug,receipt:clean(b.receipt)||null})
  if(action==='submit'){
  const name=clean(b.name),dept=clean(b.dept),matric=clean(b.matric).toUpperCase()
  if(![name,dept].every(v=>v.length>=2&&v.length<=120&&/\p{L}/u.test(v))||! /^[A-Z0-9][A-Z0-9/._-]{2,39}$/.test(matric))return error('Enter your full name, department and matric number without spaces in the number.')
  return rpc(config,{action,id,slug,name,dept,matric})
  }
  if(!user)return {login:true}
+ if(action==='remove'||action==='restore'){
+ if(!id||!Array.isArray(b.matrics)||!b.matrics.length||b.matrics.length>200||!b.matrics.every((v:unknown)=>typeof v==='string'&&/^[A-Z0-9][A-Z0-9/._-]{2,39}$/.test(v)))return error('Select between 1 and 200 students.')
+ return rpc(config,{action,id,actor:user,matrics:[...new Set(b.matrics)]})
+ }
  if(action==='rename'&&id)return rpc(config,{action,id,slug,actor:user})
  if(action==='create'||action==='edit'){
  if(action==='edit'&&(!id||!b.original))return error('Please reload the class.')

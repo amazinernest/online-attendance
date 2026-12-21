@@ -25,6 +25,8 @@ export default function Page(){
  function openEdit(row:any){
  E('');notice('');edit({...row});editDialog.current?.showModal()
  }
+ const [removed,showRemoved]=useState(false),[selected,select]=useState<string[]>([])
+ const proof=useRef('')
  const [receipt,saveReceipt]=useState(0),[filter,filterRows]=useState(''),rename=useRef<HTMLDialogElement>(null)
  const [p,set]=useState<any>({}),[data,D]=useState<any>({}),[now,N]=useState(0),[err,E]=useState(''),[busy,B]=useState(false),[past,P]=useState(false),[q,Q]=useState(''),[done,F]=useState(false),[copied,C]=useState(false)
  const offset=useRef(0),modal=useRef<HTMLDialogElement>(null),serial=useRef(0)
@@ -32,7 +34,7 @@ export default function Page(){
  const seq=++serial.current
  if(!poll){B(true);E('')}
  try{
- const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:p.slug?null:p.id,slug:p.slug,...params})})
+ const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:p.slug?null:p.id,slug:p.slug,receipt:proof.current,...params})})
  if(!res.ok)throw Error()
  const j:any=await res.json()
  if(seq!==serial.current)return
@@ -50,14 +52,17 @@ export default function Page(){
  return
  }
  if(action==='submit'){
- saveReceipt(j.stamp);F(true)
- try{sessionStorage.setItem('submitted:'+data.row.id,String(j.stamp))}catch{}
+ saveReceipt(j.stamp);F(true);proof.current=j.receipt||''
+ try{sessionStorage.setItem('proof:'+data.row.id,proof.current);sessionStorage.setItem('submitted:'+data.row.id,String(j.stamp))}catch{}
  D({...data,row:{...data.row,total:data.row.total+1}});return
  }
- if(action==='student'&&j.row){try{saveReceipt(Number(sessionStorage.getItem('submitted:'+j.row.id))||0)}catch{}}
+ if(action==='student'&&j.row){try{proof.current=sessionStorage.getItem('proof:'+j.row.id)||'';saveReceipt(Number(sessionStorage.getItem('submitted:'+j.row.id))||0)}catch{}}
  if(action==='rename'){rename.current?.close();C(false)}
  if(!poll||err.startsWith('Connection'))E('')
- if(action==='export')download(j.row,j.records)
+ if(action==='export'){download(j.row,j.records);return}
+ if(action==='remove'||action==='restore'){
+ select([]);notice(j.changed+' attendance '+(j.changed===1?'entry':'entries')+(action==='remove'?' removed.':' restored.'))
+ }
  D(j)
  if(!poll&&p.create&&!j.login)modal.current?.showModal()
  }catch{if(seq===serial.current)E('Connection failed. Check your internet and try again.')}
@@ -76,7 +81,16 @@ export default function Page(){
  if(!p.ready||(!p.student&&!data.list&&!data.row&&!err))return <main className="wrap">Loading register…</main>
  const zoom=r?.zoom&&<a className="button outline" target="_blank" rel="noreferrer" href={r.zoom}><Video/> Join Zoom</a>
  const live=active.filter((x:any)=>x.start<=now),scheduled=active.filter((x:any)=>x.start>now)
- const records=data.records||[],shown=records.filter((v:any)=>[v.matric,v.dept,v.name].join(' ').toLowerCase().includes(filter.trim().toLowerCase()))
+ const records=data.records||[],archived=data.removed||[],shown=(removed?archived:records).filter((v:any)=>[v.matric,v.dept,v.name].join(' ').toLowerCase().includes(filter.trim().toLowerCase()))
+ const picked=shown.filter((v:any)=>selected.includes(v.matric))
+ function changeAttendance(){
+ if(!picked.length)return
+ const verb=removed?'Restore':'Remove'
+ const names=picked.slice(0,6).map((v:any)=>v.name+' ('+v.matric+')').join('\n')
+ if(confirm(verb+' '+picked.length+' '+(picked.length===1?'student':'students')+(removed?' to ':' from ')+r.title+'?\n\n'+names+(picked.length>6?'\n… and '+(picked.length-6)+' more':'')+'\n\n'+(removed?'Their original submission times will be kept.':'You can restore them from Removed. They cannot submit again while removed.'))){
+ call(removed?'restore':'remove',{matrics:picked.map((v:any)=>v.matric)})
+ }
+ }
  return <div className="desk"><header><div className="wrap"><div className="brand"><span><BookOpenCheck size={25}/></span>Lecture Register</div><div className="school">University of Lagos</div>{!p.student&&<div className="today"><CalendarDays/>{now?date(now,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):''}</div>}{!p.student&&<button className="logout outline" onClick={async()=>{
  try{const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})})
  if(!res.ok)throw Error();location.replace('/login')}catch{E('Please try signing out again.')}
@@ -128,7 +142,7 @@ export default function Page(){
  </section>
  {p.student?<><Metrics items={[[Users,'Checked in',r.total],[Clock3,'Window',(r.end-r.start)/60000+' min'],[state==='Closed'?CheckCircle2:Radio,state==='Scheduled'?'Opens in':state==='Open'?'Time left':'Status',state==='Closed'?'Closed':countDown((state==='Open'?r.end:r.start)-now)]]}/>
  <section className="panel checkin">
- {done||receipt?<><h2 className="success"><CheckCircle2/>Attendance recorded</h2><p>Submitted from this tab at {time(receipt)} WAT on {date(receipt)}. You can close this page.</p></>:state==='Open'?<>
+ {r.receiptRemoved?<><h2>Entry removed</h2><p>Your lecturer removed your attendance entry for this class. Contact them if it needs to be restored.</p></>:done||receipt?<><h2 className="success"><CheckCircle2/>Attendance recorded</h2><p>Submitted from this tab at {time(receipt)} WAT on {date(receipt)}. You can close this page.</p></>:state==='Open'?<>
  <h2>Mark your attendance</h2><p>Submit before {time(r.end)} WAT.</p>
  <form onSubmit={e=>{e.preventDefault();call('submit',Object.fromEntries(new FormData(e.currentTarget)))}}>
  <label>Full name<input required name="name" autoComplete="name" maxLength={120}/></label><label>Matric number<input required name="matric" maxLength={40}/></label><label>Department<input required name="dept" maxLength={120}/></label>
@@ -142,10 +156,15 @@ export default function Page(){
  </section>
  <dialog ref={rename} onClose={()=>E('')}><button aria-label="Cancel" className="icon" onClick={()=>rename.current?.close()}><X/></button><h2>Edit student link</h2>
  <form key={r.slug||r.id} onSubmit={e=>{e.preventDefault();call('rename',Object.fromEntries(new FormData(e.currentTarget)))}}><LinkField initial={r.slug||''}/><small>Links you shared earlier will still work for this class.</small>{alert}<button disabled={busy}>Save link</button></form></dialog>
- <div className="bar control"><h2>Attendance</h2><label className="search"><Search/><input aria-label="Search attendance" placeholder="Name, matric no. or department" type="search" value={filter} onChange={e=>filterRows(e.target.value)}/></label>
+ <div className="bar control"><h2>Attendance</h2><label className="search"><Search/><input aria-label="Search attendance" placeholder="Name, matric no. or department" type="search" value={filter} onChange={e=>{select([]);filterRows(e.target.value)}}/></label>
  {state!=='Closed'&&<button disabled={busy} className="outline danger" onClick={()=>{if(confirm('Close attendance now? This cannot be undone.'))call('close')}}>Close attendance</button>}
  <button disabled={busy} onClick={()=>call('export')}><Download/>Export CSV</button></div>
- {shown.length?<div className="scroll"><table><thead><tr><th>Full name</th><th>Matric number</th><th>Department</th><th>Time (WAT)</th></tr></thead><tbody>{shown.map((v:any)=><tr key={v.matric}><td>{v.name}</td><td>{v.matric}</td><td>{v.dept}</td><td>{time(v.stamp)}</td></tr>)}</tbody></table></div>:<div className="empty"><ClipboardList/><p>{filter?'No matching records.':'No attendance recorded.'}</p></div>}</>}</>}
+ <div className="rosterTools">
+ <div>{[false,true].map(flag=><button key={String(flag)} disabled={busy} aria-pressed={removed===flag} onClick={()=>{showRemoved(flag);select([]);filterRows('');notice('')}}>{flag?'Removed':'Present'} ({flag?archived.length:records.length})</button>)}</div>
+ <button className={removed?'restoreEntries':'removeEntries'} disabled={busy||!picked.length} onClick={changeAttendance}>{removed?'Restore selected':'Remove selected'}{picked.length?' ('+picked.length+')':''}</button>
+ </div>
+ {shown.length>200&&<small>Select up to 200 entries at a time. Search to narrow the list.</small>}
+ {shown.length?<div className="scroll"><table className="roll"><thead><tr><th><input type="checkbox" aria-label="Select visible students" disabled={busy||shown.length>200} checked={picked.length===shown.length} onChange={e=>select(e.target.checked?shown.map((v:any)=>v.matric):[])}/></th><th>Full name</th><th>Matric number</th><th>Department</th><th>Time (WAT)</th></tr></thead><tbody>{shown.map((v:any)=><tr key={v.matric} className={selected.includes(v.matric)?'picked':''}><td><input id={'row-'+v.matric} type="checkbox" checked={selected.includes(v.matric)} disabled={busy||(picked.length>=200&&!selected.includes(v.matric))} aria-label={'Select '+v.name+' '+v.matric} onChange={e=>select(e.target.checked?[...selected,v.matric]:selected.filter(m=>m!==v.matric))}/></td><td><label htmlFor={'row-'+v.matric}>{v.name}</label></td><td>{v.matric}</td><td>{v.dept}</td><td>{time(v.stamp)}</td></tr>)}</tbody></table></div>:<div className="empty"><ClipboardList/><p>{filter?'No matching records.':removed?'No removed students.':'No attendance recorded.'}</p></div>}</>}</>}
  </>}
  </main></div>
 }
