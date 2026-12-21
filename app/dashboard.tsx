@@ -21,6 +21,10 @@ function Metrics({items}:{items:any[]}){
  return <section className="metrics">{items.map(([Icon,title,value])=><div key={title}><i><Icon size={21}/></i><div><small>{title}</small><strong>{value}</strong></div></div>)}</section>
 }
 export default function Page(){
+ const [editing,edit]=useState<any>(null),[saved,notice]=useState(''),editDialog=useRef<HTMLDialogElement>(null)
+ function openEdit(row:any){
+ E('');notice('');edit({...row});editDialog.current?.showModal()
+ }
  const [receipt,saveReceipt]=useState(0),[filter,filterRows]=useState(''),rename=useRef<HTMLDialogElement>(null)
  const [p,set]=useState<any>({}),[data,D]=useState<any>({}),[now,N]=useState(0),[err,E]=useState(''),[busy,B]=useState(false),[past,P]=useState(false),[q,Q]=useState(''),[done,F]=useState(false),[copied,C]=useState(false)
  const offset=useRef(0),modal=useRef<HTMLDialogElement>(null),serial=useRef(0)
@@ -36,6 +40,15 @@ export default function Page(){
  if(j.error){E(j.error);if(j.error==='Class unavailable.')D({});return}
  if(j.login){D({login:true});if(p.id||action==='create')location.replace('/login?next='+encodeURIComponent('/'+location.search));return}
  if(action==='create'&&j.id){location.href='/?manage='+j.id;return}
+ if(action==='edit'&&j.row){
+ editDialog.current?.close();C(false);notice('Class updated. Previous links still work.')
+ if(p.id)D(j)
+ else{
+ D({...data,list:data.list.map((x:any)=>x.id===j.row.id?{...j.row,total:j.records.length}:x).sort((a:any,b:any)=>a.start-b.start)})
+ P(status(j.row,j.now)==='Closed');Q('')
+ }
+ return
+ }
  if(action==='submit'){
  saveReceipt(j.stamp);F(true)
  try{sessionStorage.setItem('submitted:'+data.row.id,String(j.stamp))}catch{}
@@ -52,11 +65,12 @@ export default function Page(){
  }
  useEffect(()=>{const u=new URLSearchParams(location.search),slug=location.pathname.startsWith('/class/')?location.pathname.split('/')[2]:null;set({ready:true,id:slug||u.get('class')||u.get('manage'),slug,student:!!slug||u.has('class'),create:u.has('new')});N(Date.now());const t=setInterval(()=>N(Date.now()+offset.current),1000);return()=>clearInterval(t)},[])
  useEffect(()=>{if(p.ready)call(p.student?'student':'list')},[p])
- useEffect(()=>{if(!p.ready||busy||data.login)return;const t=setInterval(()=>{if(!document.hidden&&!modal.current?.open&&!rename.current?.open)call(p.student?'student':'list',{},true)},p.id?5000:30000);return()=>clearInterval(t)},[p,busy,done,data.login,err])
+ useEffect(()=>{if(!p.ready||busy||data.login)return;const t=setInterval(()=>{if(!document.hidden&&!modal.current?.open&&!editDialog.current?.open&&!rename.current?.open)call(p.student?'student':'list',{},true)},p.id?5000:30000);return()=>clearInterval(t)},[p,busy,done,data.login,err])
  const r=data.row,state=r&&status(r,now),link=p.id?'https://www.scholarreview.online'+(r?.slug?'/class/'+r.slug:'/?class='+p.id):''
  const list=data.list||[],active=list.filter((x:any)=>status(x,now)!=='Closed'),closed=list.filter((x:any)=>status(x,now)==='Closed').reverse()
  const rows=(past?closed:active).filter((x:any)=>x.title.toLowerCase().includes(q.trim().toLowerCase()))
  const iso=new Date(now+3600000).toISOString(),alert=err&&<p role="alert">{err}</p>
+ const local=editing?new Date(editing.start+3600000).toISOString():iso
  const sign='/login?next=%2F%3Fnew%3D1'
  if(!p.student&&data.login)return <Access mode="login"/>
  if(!p.ready||(!p.student&&!data.list&&!data.row&&!err))return <main className="wrap">Loading register…</main>
@@ -68,12 +82,34 @@ export default function Page(){
  if(!res.ok)throw Error();location.replace('/login')}catch{E('Please try signing out again.')}
  }}>Sign out</button>}</div></header>
  <main className={'wrap '+(p.student?'pupil':'')}>
+ {saved&&<div role="status" className="saved"><CheckCircle2/>{saved}<button className="icon" aria-label="Dismiss" onClick={()=>notice('')}><X/></button></div>}
+ {!p.student&&<dialog className="editclass" ref={editDialog} aria-labelledby="editor-title" onClose={()=>{edit(null);E('')}} onCancel={e=>{if(busy)e.preventDefault()}}>
+ <button type="button" disabled={busy} aria-label="Cancel" className="icon" onClick={()=>editDialog.current?.close()}><X/></button>
+ <h2 id="editor-title">Edit class</h2>
+ {editing&&<form key={editing.id} onSubmit={e=>{
+ e.preventDefault()
+ const v:any=Object.fromEntries(new FormData(e.currentTarget))
+ const {title,zoom,start,end,closed,slug}=editing
+ const nextStart=v.date===local.slice(0,10)&&v.time===local.slice(11,16)?start:Date.parse(v.date+'T'+v.time+':00+01:00')
+ const nextEnd=nextStart+Number(v.minutes)*60000
+ if(status(editing,now)==='Open'&&nextEnd<=now&&!confirm('This change closes attendance immediately. Save changes?'))return
+ call('edit',{...v,id:editing.id,start:nextStart,reopen:v.reopen==='on',original:{title,zoom,start,end,closed,slug:slug||null}})
+ }}>
+ <p>Existing attendance records and shared links will be kept.</p>
+ <label>Class title<input required name="title" maxLength={140} defaultValue={editing.title}/></label>
+ <div className="pair"><label>Date<input type="date" required name="date" defaultValue={local.slice(0,10)}/></label><label>Start time (WAT)<input type="time" required name="time" defaultValue={local.slice(11,16)}/></label></div>
+ <label>Zoom meeting link (optional)<input type="url" name="zoom" defaultValue={editing.zoom} placeholder="https://us02web.zoom.us/j/…"/></label>
+ <LinkField initial={editing.slug||''}/>
+ <label>Attendance window (minutes)<input type="number" min="1" max="180" required name="minutes" defaultValue={(editing.end-editing.start)/60000}/></label>
+ {status(editing,now)==='Closed'&&<label className="reopen"><input type="checkbox" name="reopen"/>Reopen attendance for the updated schedule</label>}
+ {alert}<div className="editbuttons"><button type="button" disabled={busy} className="outline" onClick={()=>editDialog.current?.close()}>Cancel</button><button disabled={busy}>{busy?'Saving…':'Save changes'}</button></div>
+ </form>}</dialog>}
  {!p.id&&!p.student?<><section className="hero"><h1>My classes</h1><p>{data.fullname?'Welcome, '+data.fullname:'Schedule lectures and manage attendance.'}</p>
  <button disabled={busy} onClick={()=>{if(data.login)location.href=sign;else{E('');modal.current?.showModal()}}}><Plus/>Create class</button></section>
  <Metrics items={[[BookOpen,'Total classes',list.length],[Radio,'Open now',live.length],[CalendarDays,'Scheduled',scheduled.length],[Users,'Total check-ins',list.reduce((n:number,x:any)=>n+Number(x.total),0)]]}/>
  <div className="bar"><nav>{['Open & upcoming','Past classes'].map((v,i)=><button key={v} className={past===!!i?'selected':''} onClick={()=>{P(!!i);Q('')}}>{v}<b>{(i?closed:active).length}</b></button>)}</nav><label className="search"><Search/><input aria-label="Search classes" placeholder="Search classes" type="search" value={q} onChange={e=>Q(e.target.value)}/></label></div>
  {!modal.current?.open&&alert}
- {rows.map((x:any)=><a className="row" key={x.id} href={'/?manage='+x.id}><div className="day">{date(x.start,{month:'short'})}<strong>{date(x.start,{day:'numeric'})}</strong></div><div className="info"><h3>{x.title}</h3>{date(x.start)} · {time(x.start)} WAT</div><span className="tally"><Users/>{x.total}</span><em data-state={status(x,now)}>{status(x,now)}</em><ChevronRight/></a>)}
+ {rows.map((x:any)=><div className="row editrow" key={x.id}><a className="viewclass" href={'/?manage='+x.id}><div className="day">{date(x.start,{month:'short'})}<strong>{date(x.start,{day:'numeric'})}</strong></div><div className="info"><h3>{x.title}</h3>{date(x.start)} · {time(x.start)} WAT</div><span className="tally"><Users/>{x.total}</span><em data-state={status(x,now)}>{status(x,now)}</em><ChevronRight/></a><button className="outline" aria-label={'Edit class '+x.title} onClick={()=>openEdit(x)}><Pencil/>Edit class</button></div>)}
  {!rows.length&&!err&&<section className="empty"><div className="circle"><CalendarPlus size={36} strokeWidth={1.5}/></div><h2>{q?'No matching classes':past?'No past classes':'No upcoming classes'}</h2><p>{q?'Try another class title.':past?'Closed registers will appear here.':'Create a class to get your attendance link.'}</p></section>}
  <dialog ref={modal} onClose={()=>E('')}><button aria-label="Cancel" className="icon" onClick={()=>modal.current?.close()}><X/></button><h2>Create class</h2>
  <form onSubmit={e=>{e.preventDefault();const v:any=Object.fromEntries(new FormData(e.currentTarget));call('create',{...v,start:Date.parse(v.date+'T'+v.time+':00+01:00')})}}>
@@ -81,7 +117,7 @@ export default function Page(){
  {now>0&&<div className="pair"><label>Date<input type="date" required name="date" min={iso.slice(0,10)} defaultValue={iso.slice(0,10)}/></label><label>Start time (WAT)<input type="time" required name="time" defaultValue={iso.slice(11,16)}/></label></div>}
  <label>Zoom meeting link (optional)<input type="url" name="zoom" placeholder="https://us02web.zoom.us/j/…"/></label>
  <LinkField/><label>Attendance window (minutes)<input type="number" name="minutes" defaultValue="10" min="1" max="180" required/></label><small>Attendance opens at the start time. You can close it early.</small>{alert}<button disabled={busy}>Create class</button></form></dialog></>:<>
- {!p.student&&<a className="back" href="/"><ArrowLeft/>My classes</a>}{alert}
+ {!p.student&&<div className="detailtools"><a className="back" href="/"><ArrowLeft/>My classes</a>{r&&<button className="outline" onClick={()=>openEdit(r)}><Pencil/>Edit class</button>}</div>}{alert}
  {!r&&!err&&<p>Loading class…</p>}
  {r&&<>
  <section className="panel summary">

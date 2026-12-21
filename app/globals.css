@@ -112,3 +112,15 @@ em[data-state=Open]{background:#dcfa98;color:#153c2d}em[data-state=Closed]{backg
 .desk dialog{max-height:92dvh}
 @media(max-width:950px){.metrics>div{gap:9px;padding:0 12px}.metrics i{width:35px;height:35px}.metrics small{font-size:13px}.control .search{width:100%;order:4}.desk .hero{background-size:51% auto}}
 @media(max-width:720px){.desk main.wrap{padding-top:18px}.desk .hero{height:190px;padding:24px 18px;background-size:50% auto}.desk .hero h1{font-size:31px}.desk .hero p{font-size:14px;max-width:90%}.metrics{grid-template-columns:1fr 1fr;padding:16px 0;row-gap:18px;margin:15px 0}.metrics>div{padding:0 10px}.metrics>div:nth-child(2){border:0}.metrics strong{font-size:19px}.metrics small{font-size:12px}.pupil .metrics i{display:none}.pupil .metrics>div{justify-content:center;text-align:center;padding:0 3px}.pupil .metrics>div:nth-child(2){border-right:1px solid var(--line)}.pupil .metrics strong{font-size:16px}.desk .row{padding:14px 10px}.desk .row h3{font-size:16px}.desk .info{font-size:12px}.desk em{font-size:11px;padding:5px 8px}.desk .row>svg{display:none}.desk .bar nav{width:100%;justify-content:space-between;gap:4px}.desk .tally{gap:3px;font-size:13px}.when{font-size:14px;gap:15px}.when .button{width:100%}.shareline{width:100%;margin-bottom:8px}.sharebox button{flex:1;padding:0 6px}.control h2{width:100%}.control button{flex:1;margin:0;padding:0 6px}.desk .summary h1{font-size:27px}.linkfield{padding:8px}.linkfield input{width:100%;flex:auto}.metrics>div>div{min-width:0}.metrics strong{overflow-wrap:anywhere}}
+.desk .editrow{gap:18px}
+.viewclass{display:flex;flex:1;min-width:0;align-items:center;gap:18px;text-decoration:none}
+.editrow button,.detailtools button{height:40px;padding:0 14px}
+.detailtools,.editbuttons,.saved,.reopen{display:flex;align-items:center;gap:12px}
+.detailtools{justify-content:space-between;margin-bottom:18px}.detailtools .back{margin:0}
+.saved{border:1px solid #bedac9;background:#eaf6ed;border-radius:12px;padding:12px 15px;margin-bottom:16px}.saved button{margin-left:auto}
+.editclass{width:min(540px,95%);padding:27px}
+.editclass label{margin-top:14px}
+.editclass p{font-size:14px}
+.editclass .reopen input{width:19px;height:19px;margin:0;accent-color:#105947;flex:none}
+.editbuttons button{flex:1;margin-top:20px}
+@media(max-width:720px){.desk .editrow{display:grid;grid-template-columns:1fr auto;gap:12px;padding:16px}.viewclass{display:grid;grid-template-columns:1fr auto;grid-column:1/-1;gap:10px}.viewclass .info{grid-column:1/-1}.viewclass>svg{display:none}.editrow button{grid-column:1/-1;width:100%}.editclass{padding:20px}.editbuttons button{padding:0 8px}}
