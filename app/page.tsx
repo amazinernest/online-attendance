@@ -1,4 +1,5 @@
 "use client"
+import Access from './access'
 import {useEffect,useState,useRef} from 'react'
 import {BookOpenCheck,CalendarDays,Plus,Search,CalendarPlus,ArrowLeft,Video,Copy,Download,Clock3,CheckCircle2,X,Users,ChevronRight,ClipboardList} from 'lucide-react'
 const date=(n:number,opts:any={day:'numeric',month:'short',year:'numeric'})=>new Date(n).toLocaleString('en-GB',{timeZone:'Africa/Lagos',...opts})
@@ -20,8 +21,8 @@ export default function Page(){
  const j:any=await res.json()
  if(seq!==serial.current)return
  offset.current=j.now-Date.now();N(j.now)
- if(j.error){E(j.error);return}
- if(j.login&&(p.id||action==='create')){location.href='/signin-with-chatgpt?return_to='+encodeURIComponent(location.search?'/'+location.search:'/');return}
+ if(j.error){E(j.error);if(j.error==='Class unavailable.')D({});return}
+ if(j.login){D({login:true});if(p.id||action==='create')location.replace('/login?next='+encodeURIComponent('/'+location.search));return}
  if(action==='create'&&j.id){location.href='/?manage='+j.id;return}
  if(action==='submit'){F(true);return}
  if(!poll||err.startsWith('Connection'))E('')
@@ -34,15 +35,20 @@ export default function Page(){
  useEffect(()=>{const u=new URLSearchParams(location.search);set({ready:true,id:u.get('class')||u.get('manage'),student:u.has('class'),create:u.has('new')});N(Date.now());const t=setInterval(()=>N(Date.now()+offset.current),1000);return()=>clearInterval(t)},[])
  useEffect(()=>{if(p.ready)call(p.student?'student':'list')},[p])
  useEffect(()=>{if(!p.ready||busy||done||data.login)return;const t=setInterval(()=>{if(!document.hidden&&!modal.current?.open)call(p.student?'student':'list',{},true)},p.id?5000:30000);return()=>clearInterval(t)},[p,busy,done,data.login,err])
- const r=data.row,state=r&&status(r,now),link=p.id?location.origin+'/?class='+p.id:''
+ const r=data.row,state=r&&status(r,now),link=p.id?'https://www.scholarreview.online'+'/?class='+p.id:''
  const list=data.list||[],active=list.filter((x:any)=>status(x,now)!=='Closed'),closed=list.filter((x:any)=>status(x,now)==='Closed').reverse()
  const rows=(past?closed:active).filter((x:any)=>x.title.toLowerCase().includes(q.trim().toLowerCase()))
  const iso=new Date(now+3600000).toISOString(),alert=err&&<p role="alert">{err}</p>
- const sign='/signin-with-chatgpt?return_to=/%3Fnew%3D1'
+ const sign='/login?next=%2F%3Fnew%3D1'
+ if(!p.student&&data.login)return <Access mode="login"/>
+ if(!p.ready||(!p.student&&!data.list&&!data.row&&!err))return <main className="wrap">Loading register…</main>
  const zoom=r?.zoom&&<a className="button outline" target="_blank" rel="noreferrer" href={r.zoom}><Video/> Join Zoom</a>
- return <><header><div className="wrap"><div className="brand"><span><BookOpenCheck size={25}/></span>Lecture Register</div><div className="school">University of Lagos</div>{!p.student&&<div className="today"><CalendarDays/>{now?date(now,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):''}</div>}</div></header>
+ return <><header><div className="wrap"><div className="brand"><span><BookOpenCheck size={25}/></span>Lecture Register</div><div className="school">University of Lagos</div>{!p.student&&<div className="today"><CalendarDays/>{now?date(now,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):''}</div>}{!p.student&&<button className="logout outline" onClick={async()=>{
+ try{const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})})
+ if(!res.ok)throw Error();location.replace('/login')}catch{E('Please try signing out again.')}
+ }}>Sign out</button>}</div></header>
  <main className={'wrap '+(p.student?'small':'')}>
- {!p.id?<><section className="hero"><h1>My classes</h1><p>Schedule lectures and manage attendance.</p>
+ {!p.id?<><section className="hero"><h1>My classes</h1><p>{data.fullname?'Welcome, '+data.fullname:'Schedule lectures and manage attendance.'}</p>
  <button disabled={busy} onClick={()=>{if(data.login)location.href=sign;else{E('');modal.current?.showModal()}}}><Plus/>Create class</button></section>
  <div className="bar"><nav>{['Upcoming','Past classes'].map((v,i)=><button key={v} className={past===!!i?'selected':''} onClick={()=>{P(!!i);Q('')}}>{v}<b>{(i?closed:active).length}</b></button>)}</nav><label className="search"><Search/><input aria-label="Search classes" placeholder="Search classes" type="search" value={q} onChange={e=>Q(e.target.value)}/></label></div>
  {!modal.current?.open&&alert}
