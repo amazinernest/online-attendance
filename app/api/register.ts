@@ -1,0 +1,32 @@
+type Config = {SUPABASE_URL:string, SUPABASE_PUBLISHABLE_KEY:string, REGISTER_TOKEN:string}
+export async function rpc(config:Config,payload:Record<string,unknown>){
+ const url=new URL('/rest/v1/rpc/register_api',config.SUPABASE_URL)
+ const response=await fetch(url,{method:'POST',redirect:'manual',headers:{
+ 'Content-Type':'application/json',apikey:config.SUPABASE_PUBLISHABLE_KEY,
+ 'x-register-token':config.REGISTER_TOKEN
+ },body:JSON.stringify({payload})})
+ if(!response.ok)throw Error('Database status '+response.status)
+ return await response.json() as Record<string,unknown>
+}
+export async function processRequest(config:Config,user:string|undefined,b:any){
+ const clean=(v:any)=>typeof v==='string'?v.trim().replace(/\s+/g,' '):''
+ const id=clean(b?.id)||null,now=Date.now(),action=clean(b?.action)
+ const error=(error:string)=>({error})
+ if(id&&!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return error('Invalid class link.')
+ if(action==='student')return rpc(config,{action,id})
+ if(action==='submit'){
+ const name=clean(b.name),dept=clean(b.dept),matric=clean(b.matric).toUpperCase()
+ if(![name,dept].every(v=>v.length>=2&&v.length<=120&&/\p{L}/u.test(v))||! /^[A-Z0-9][A-Z0-9/._-]{2,39}$/.test(matric))return error('Enter your full name, department and matric number without spaces in the number.')
+ return rpc(config,{action,id,name,dept,matric})
+ }
+ if(!user)return {login:true}
+ if(action==='create'){
+ const title=clean(b.title),zoom=clean(b.zoom),start=Number(b.start),minutes=Number(b.minutes)
+ if(!title||title.length>140||!Number.isSafeInteger(start)||start<now-60000||start>now+315360000000||!Number.isInteger(minutes)||minutes<1||minutes>180)return error('Check the title, start time and duration. Choose a current or future time.')
+ if(zoom){
+ try{const url=new URL(zoom);if(url.protocol!=='https:'||!/(^|\.)zoom\.(us|com)$/.test(url.hostname)||url.username||url.password||url.pathname==='/'||zoom.length>1500)throw Error()}catch{return error('Paste a valid https Zoom meeting link or leave it blank.')}}
+ return rpc(config,{action,actor:user,title,zoom,start,end:start+minutes*60000})
+ }
+ if(!['list','close','export'].includes(action))return error('Invalid request.')
+ return rpc(config,{action,id,actor:user})
+}
