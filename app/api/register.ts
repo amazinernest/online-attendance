@@ -29,6 +29,7 @@ export async function processRequest(config:Config,user:string|undefined,b:any){
  if(!title||title.length>140||!Number.isSafeInteger(start)||(action==='create'&&start<now-60000)||start>now+315360000000||!Number.isInteger(minutes)||minutes<1||minutes>180)return error('Check the title, start time and duration. Choose a current or future time.')
  if(zoom){
  try{const url=new URL(zoom);if(url.protocol!=='https:'||!/(^|\.)zoom\.(us|com)$/.test(url.hostname)||url.username||url.password||url.pathname==='/'||zoom.length>1500)throw Error()}catch{return error('Paste a valid https Zoom meeting link or leave it blank.')}}
+ if(action==='edit')return rpc(config,{action,id,actor:user,slug,title,zoom,start,end:start+minutes*60000,original:b.original,reopen:b.reopen===true})
  return rpc(config,{action,actor:user,slug,title,zoom,start,end:start+minutes*60000})
  }
  if(!['list','close','export'].includes(action))return error('Invalid request.')
