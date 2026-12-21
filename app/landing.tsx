@@ -10,7 +10,7 @@ const faqs=[
  ['Do my students need accounts?','No. Send them the link for that class. They can mark attendance during the window you set.'],
  ['Can another lecturer see my classes?','Each lecturer has a separate dashboard. Only the account that created a class can view or export its register.'],
  ['Can a student submit twice?','The register accepts each matric number once per class. It records submissions and does not verify Zoom participation.'],
- ['Where are my earlier classes?','Sign in and open Past classes. If you previously used ChatGPT, use the original register link on the sign-in page.']
+ ['Where are my earlier classes?','Sign in with your lecturer email and open Past classes. Select a class to see or download its register.']
 ]
 export default function Landing(){
  const [open,toggle]=useState(false)

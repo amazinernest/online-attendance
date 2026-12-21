@@ -37,7 +37,7 @@ export default function Access({mode}:{mode:'login'|'register'|'recover'}){
  <button disabled={busy}>{busy?'Please wait…':login?'Sign in':join?'Create account':'Reset password'} <ArrowRight/></button>
  </form>
  <p className="choice">{login?<>New lecturer? <a href="/register">Register</a></>:<a href="/login">Back to sign in</a>}</p>
- {login&&<small>Previously used ChatGPT? <a href="/signin-with-chatgpt">Open your original register</a></small>}
+ 
  </>}
  </section></main></>
 }

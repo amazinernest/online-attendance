@@ -13,19 +13,22 @@ export async function processRequest(config:Config,user:string|undefined,b:any){
  const id=clean(b?.id)||null,now=Date.now(),action=clean(b?.action)
  const error=(error:string)=>({error})
  if(id&&!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return error('Invalid class link.')
- if(action==='student')return rpc(config,{action,id})
+ const slug=clean(b.slug).toLowerCase()||null
+ if(slug&&!/^[a-z0-9][a-z0-9-]{2,46}[a-z0-9]$/.test(slug))return error('Use 4–48 letters, digits or hyphens. Start and end with a letter or digit.')
+ if(action==='student')return rpc(config,{action,id,slug})
  if(action==='submit'){
  const name=clean(b.name),dept=clean(b.dept),matric=clean(b.matric).toUpperCase()
  if(![name,dept].every(v=>v.length>=2&&v.length<=120&&/\p{L}/u.test(v))||! /^[A-Z0-9][A-Z0-9/._-]{2,39}$/.test(matric))return error('Enter your full name, department and matric number without spaces in the number.')
- return rpc(config,{action,id,name,dept,matric})
+ return rpc(config,{action,id,slug,name,dept,matric})
  }
  if(!user)return {login:true}
+ if(action==='rename'&&id)return rpc(config,{action,id,slug,actor:user})
  if(action==='create'){
  const title=clean(b.title),zoom=clean(b.zoom),start=Number(b.start),minutes=Number(b.minutes)
  if(!title||title.length>140||!Number.isSafeInteger(start)||start<now-60000||start>now+315360000000||!Number.isInteger(minutes)||minutes<1||minutes>180)return error('Check the title, start time and duration. Choose a current or future time.')
  if(zoom){
  try{const url=new URL(zoom);if(url.protocol!=='https:'||!/(^|\.)zoom\.(us|com)$/.test(url.hostname)||url.username||url.password||url.pathname==='/'||zoom.length>1500)throw Error()}catch{return error('Paste a valid https Zoom meeting link or leave it blank.')}}
- return rpc(config,{action,actor:user,title,zoom,start,end:start+minutes*60000})
+ return rpc(config,{action,actor:user,slug,title,zoom,start,end:start+minutes*60000})
  }
  if(!['list','close','export'].includes(action))return error('Invalid request.')
  return rpc(config,{action,id,actor:user})
