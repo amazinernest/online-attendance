@@ -4,7 +4,7 @@ import {useState} from 'react'
 const steps=[
  [CalendarPlus,'Create a class','Choose a title and start time. Add a Zoom link if you’re teaching online.'],
  [Link2,'Share one link','Students enter their name, matric number and department on their phones.'],
- [Download,'Save the register','Close attendance early or let the timer run out. Download the class list as a CSV file for Excel.']
+ [Download,'Save the register','Close attendance yourself or set a closing time. Download the class list as a CSV file for Excel.']
 ] as const
 const faqs=[
  ['Do my students need accounts?','No. Send them the link for that class. They can mark attendance during the window you set.'],
@@ -23,7 +23,7 @@ export default function Landing(){
  <div className="pitch"><h1>Take attendance for<br/>every lecture with<br/>one simple link</h1>{buttons}
  <div className="portraits"><div>{['1531123897727-8f129e1688ce','1506794778202-cad84cf45f1d','1500648767791-00dcc994a43e'].map(a=><img key={a} src={'/'+a+'.jpg'} alt=""/>)}</div><div><strong>For lecturers</strong>University of Lagos</div></div></div>
  <div className="art"><img src="/reader.webp" alt="Green robot carrying a stack of books" fetchPriority="high"/>
- <div className="glass g1"><i><Clock3/></i><div><strong>10 min</strong>Default window</div></div>
+ <div className="glass g1"><i><Clock3/></i><div><strong>Flexible</strong>Closing time</div></div>
  <div className="glass g2"><i><Users/></i><div><strong>One link</strong>Per class</div></div>
  <div className="glass g3"><i><FileSpreadsheet/></i><div><strong>CSV export</strong>Ready for Excel</div></div>
  </div></div></div></div>

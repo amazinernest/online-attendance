@@ -29,12 +29,14 @@ export async function processRequest(config:Config,user:string|undefined,b:any){
  if(action==='rename'&&id)return rpc(config,{action,id,slug,actor:user})
  if(action==='create'||action==='edit'){
  if(action==='edit'&&(!id||!b.original))return error('Please reload the class.')
- const title=clean(b.title),zoom=clean(b.zoom),start=Number(b.start),minutes=Number(b.minutes)
- if(!title||title.length>140||!Number.isSafeInteger(start)||(action==='create'&&start<now-60000)||start>now+315360000000||!Number.isInteger(minutes)||minutes<1||minutes>180)return error('Check the title, start time and duration. Choose a current or future time.')
+ const title=clean(b.title),zoom=clean(b.zoom),start=Number(b.start),end=b.end===undefined?start+Number(b.minutes)*60000:b.end
+ if(!title||title.length>140||!Number.isSafeInteger(start)||start<0||start>now+315360000000)return error('Check the class title and start time.')
+ if(!Number.isSafeInteger(end)||end>8640000000000000||end-start<60000)return error('Choose a closing time at least one minute after the start.')
+ if(action==='create'&&end<=now)return error('Choose a future closing time.')
  if(zoom){
  try{const url=new URL(zoom);if(url.protocol!=='https:'||!/(^|\.)zoom\.(us|com)$/.test(url.hostname)||url.username||url.password||url.pathname==='/'||zoom.length>1500)throw Error()}catch{return error('Paste a valid https Zoom meeting link or leave it blank.')}}
- if(action==='edit')return rpc(config,{action,id,actor:user,slug,title,zoom,start,end:start+minutes*60000,original:b.original,reopen:b.reopen===true})
- return rpc(config,{action,actor:user,slug,title,zoom,start,end:start+minutes*60000})
+ if(action==='edit')return rpc(config,{action,id,actor:user,slug,title,zoom,start,end,original:b.original,reopen:b.reopen===true})
+ return rpc(config,{action,actor:user,slug,title,zoom,start,end})
  }
  if(!['list','close','export'].includes(action))return error('Invalid request.')
  return rpc(config,{action,id,actor:user})

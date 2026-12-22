@@ -4,6 +4,15 @@ import {useEffect,useState,useRef} from 'react'
 import {BookOpenCheck,CalendarDays,Plus,Search,CalendarPlus,ArrowLeft,Video,Copy,Download,Clock3,CheckCircle2,X,Users,ChevronRight,ClipboardList,Link2,Pencil,BookOpen,Radio,GraduationCap} from 'lucide-react'
 const date=(n:number,opts:any={day:'numeric',month:'short',year:'numeric'})=>new Date(n).toLocaleString('en-GB',{timeZone:'Africa/Lagos',...opts})
 const time=(n:number)=>date(n,{hour:'numeric',minute:'2-digit',hour12:true})
+const manual=8640000000000000
+const endOf=(v:any)=>v.timed==='on'?Date.parse(v.stop+'+01:00'):manual
+function ClosingTime({end=manual}:{end?:number}){
+ const [timed,setTimed]=useState(end!==manual)
+ return <div>
+ <label className="reopen"><input type="checkbox" name="timed" checked={timed} onChange={e=>setTimed(e.target.checked)}/>Set a closing time</label>
+ {timed?<label>Closing date and time (WAT)<input type="datetime-local" name="stop" required defaultValue={end===manual?'':new Date(end+3600000).toISOString().slice(0,16)}/></label>:<small>Attendance stays open until you select Close attendance.</small>}
+ </div>
+}
 const status=(r:any,n:number)=>r.closed||n>=r.end?'Closed':n<r.start?'Scheduled':'Open'
 function download(row:any,records:any[]){
  const csv=[['Full name','Matric number','Department','Submitted (WAT)','Class','Lecture date','Start (WAT)'],...records.map(r=>[r.name,r.matric,r.dept,date(r.stamp)+' '+time(r.stamp),row.title,date(row.start),time(row.start)])].map(line=>line.map(v=>'"'+(/^[=+@-]/.test(v)?"'":"")+v.replaceAll('"','""')+'"').join(',')).join('\r\n')
@@ -105,16 +114,16 @@ export default function Page(){
  const v:any=Object.fromEntries(new FormData(e.currentTarget))
  const {title,zoom,start,end,closed,slug}=editing
  const nextStart=v.date===local.slice(0,10)&&v.time===local.slice(11,16)?start:Date.parse(v.date+'T'+v.time+':00+01:00')
- const nextEnd=nextStart+Number(v.minutes)*60000
+ const nextEnd=endOf(v)
  if(status(editing,now)==='Open'&&nextEnd<=now&&!confirm('This change closes attendance immediately. Save changes?'))return
- call('edit',{...v,id:editing.id,start:nextStart,reopen:v.reopen==='on',original:{title,zoom,start,end,closed,slug:slug||null}})
+ call('edit',{...v,id:editing.id,start:nextStart,end:nextEnd,reopen:v.reopen==='on',original:{title,zoom,start,end,closed,slug:slug||null}})
  }}>
  <p>Existing attendance records and shared links will be kept.</p>
  <label>Class title<input required name="title" maxLength={140} defaultValue={editing.title}/></label>
  <div className="pair"><label>Date<input type="date" required name="date" defaultValue={local.slice(0,10)}/></label><label>Start time (WAT)<input type="time" required name="time" defaultValue={local.slice(11,16)}/></label></div>
  <label>Zoom meeting link (optional)<input type="url" name="zoom" defaultValue={editing.zoom} placeholder="https://us02web.zoom.us/j/…"/></label>
  <LinkField initial={editing.slug||''}/>
- <label>Attendance window (minutes)<input type="number" min="1" max="180" required name="minutes" defaultValue={(editing.end-editing.start)/60000}/></label>
+ <ClosingTime end={editing.end}/>
  {status(editing,now)==='Closed'&&<label className="reopen"><input type="checkbox" name="reopen"/>Reopen attendance for the updated schedule</label>}
  {alert}<div className="editbuttons"><button type="button" disabled={busy} className="outline" onClick={()=>editDialog.current?.close()}>Cancel</button><button disabled={busy}>{busy?'Saving…':'Save changes'}</button></div>
  </form>}</dialog>}
@@ -123,14 +132,14 @@ export default function Page(){
  <Metrics items={[[BookOpen,'Total classes',list.length],[Radio,'Open now',live.length],[CalendarDays,'Scheduled',scheduled.length],[Users,'Total check-ins',list.reduce((n:number,x:any)=>n+Number(x.total),0)]]}/>
  <div className="bar"><nav>{['Open & upcoming','Past classes'].map((v,i)=><button key={v} className={past===!!i?'selected':''} onClick={()=>{P(!!i);Q('')}}>{v}<b>{(i?closed:active).length}</b></button>)}</nav><label className="search"><Search/><input aria-label="Search classes" placeholder="Search classes" type="search" value={q} onChange={e=>Q(e.target.value)}/></label></div>
  {!modal.current?.open&&alert}
- {rows.map((x:any)=><div className="row editrow" key={x.id}><a className="viewclass" href={'/?manage='+x.id}><div className="day">{date(x.start,{month:'short'})}<strong>{date(x.start,{day:'numeric'})}</strong></div><div className="info"><h3>{x.title}</h3>{date(x.start)} · {time(x.start)} WAT</div><span className="tally"><Users/>{x.total}</span><em data-state={status(x,now)}>{status(x,now)}</em><ChevronRight/></a><button className="outline" aria-label={'Edit class '+x.title} onClick={()=>openEdit(x)}><Pencil/>Edit class</button></div>)}
+ {rows.map((x:any)=><div className="row editrow" key={x.id}><a className="viewclass" href={'/?manage='+x.id}><div className="day">{date(x.start,{month:'short'})}<strong>{date(x.start,{day:'numeric'})}</strong></div><div className="info"><h3>{x.title}</h3>{date(x.start)} · {time(x.start)} WAT{!x.closed&&(x.end===manual?' · Manual close':' · Ends '+(date(x.start)===date(x.end)?'':date(x.end)+' ')+time(x.end))}</div><span className="tally"><Users/>{x.total}</span><em data-state={status(x,now)}>{status(x,now)}</em><ChevronRight/></a><button className="outline" aria-label={'Edit class '+x.title} onClick={()=>openEdit(x)}><Pencil/>Edit class</button></div>)}
  {!rows.length&&!err&&<section className="empty"><div className="circle"><CalendarPlus size={36} strokeWidth={1.5}/></div><h2>{q?'No matching classes':past?'No past classes':'No upcoming classes'}</h2><p>{q?'Try another class title.':past?'Closed registers will appear here.':'Create a class to get your attendance link.'}</p></section>}
  <dialog ref={modal} onClose={()=>E('')}><button aria-label="Cancel" className="icon" onClick={()=>modal.current?.close()}><X/></button><h2>Create class</h2>
- <form onSubmit={e=>{e.preventDefault();const v:any=Object.fromEntries(new FormData(e.currentTarget));call('create',{...v,start:Date.parse(v.date+'T'+v.time+':00+01:00')})}}>
+ <form onSubmit={e=>{e.preventDefault();const v:any=Object.fromEntries(new FormData(e.currentTarget));call('create',{...v,end:endOf(v),start:Date.parse(v.date+'T'+v.time+':00+01:00')})}}>
  <label>Class title<input required name="title" maxLength={140} placeholder="PHY 203 – Waves and Optics"/></label>
  {now>0&&<div className="pair"><label>Date<input type="date" required name="date" min={iso.slice(0,10)} defaultValue={iso.slice(0,10)}/></label><label>Start time (WAT)<input type="time" required name="time" defaultValue={iso.slice(11,16)}/></label></div>}
  <label>Zoom meeting link (optional)<input type="url" name="zoom" placeholder="https://us02web.zoom.us/j/…"/></label>
- <LinkField/><label>Attendance window (minutes)<input type="number" name="minutes" defaultValue="10" min="1" max="180" required/></label><small>Attendance opens at the start time. You can close it early.</small>{alert}<button disabled={busy}>Create class</button></form></dialog></>:<>
+ <LinkField/><ClosingTime/>{alert}<button disabled={busy}>Create class</button></form></dialog></>:<>
  {!p.student&&<div className="detailtools"><a className="back" href="/"><ArrowLeft/>My classes</a>{r&&<button className="outline" onClick={()=>openEdit(r)}><Pencil/>Edit class</button>}</div>}{alert}
  {!r&&!err&&<p>Loading class…</p>}
  {r&&<>
@@ -138,17 +147,17 @@ export default function Page(){
  <div className="summarytop"><em data-state={state}>{state==='Scheduled'?'Scheduled':'Attendance '+state.toLowerCase()}</em>{p.student&&<span>Student attendance</span>}</div>
  <h1>{r.title}</h1>
  {p.student&&r.lecturer&&<p className="by"><GraduationCap/>{r.lecturer}</p>}
- <div className="when"><span><CalendarDays/>{date(r.start)}</span><span><Clock3/>{time(r.start)} WAT</span>{zoom}</div>
+ <div className="when"><span><CalendarDays/>{date(r.start)}</span><span><Clock3/>{time(r.start)} WAT</span>{!r.closed&&r.end!==manual&&<span>Ends {date(r.end)} at {time(r.end)} WAT</span>}{zoom}</div>
  </section>
- {p.student?<><Metrics items={[[Users,'Checked in',r.total],[Clock3,'Window',(r.end-r.start)/60000+' min'],[state==='Closed'?CheckCircle2:Radio,state==='Scheduled'?'Opens in':state==='Open'?'Time left':'Status',state==='Closed'?'Closed':countDown((state==='Open'?r.end:r.start)-now)]]}/>
+ {p.student?<><Metrics items={[[Users,'Checked in',r.total],[Clock3,'Closing time',r.end===manual?'Manual':time(r.end)+' WAT'],[state==='Closed'?CheckCircle2:Radio,state==='Scheduled'?'Opens in':state==='Open'&&r.end!==manual?'Time left':'Status',state==='Closed'?'Closed':state==='Open'&&r.end===manual?'Open':countDown((state==='Open'?r.end:r.start)-now)]]}/>
  <section className="panel checkin">
  {r.receiptRemoved?<><h2>Entry removed</h2><p>Your lecturer removed your attendance entry for this class. Contact them if it needs to be restored.</p></>:done||receipt?<><h2 className="success"><CheckCircle2/>Attendance recorded</h2><p>Submitted from this tab at {time(receipt)} WAT on {date(receipt)}. You can close this page.</p></>:state==='Open'?<>
- <h2>Mark your attendance</h2><p>Submit before {time(r.end)} WAT.</p>
+ <h2>Mark your attendance</h2><p>{r.end===manual?'Submit before your lecturer closes attendance.':`Submit before ${time(r.end)} WAT on ${date(r.end)}.`}</p>
  <form onSubmit={e=>{e.preventDefault();call('submit',Object.fromEntries(new FormData(e.currentTarget)))}}>
  <label>Full name<input required name="name" autoComplete="name" maxLength={120}/></label><label>Matric number<input required name="matric" maxLength={40}/></label><label>Department<input required name="dept" maxLength={120}/></label>
  <small>Your lecturer will receive your details and submission time.</small><button disabled={busy}>Submit attendance</button></form></>:<><h2>{state==='Closed'?'Attendance has closed':'Attendance opens at '+time(r.start)+' WAT'}</h2><p>{state==='Closed'?'Contact your lecturer if you need help with your attendance.':'Stay on this page. The form will appear automatically when the register opens.'}</p></>}
  </section></>:<>
- <Metrics items={[[Users,'Checked in',records.length],[GraduationCap,'Departments',new Set(records.map((v:any)=>v.dept.trim().toLowerCase())).size],[Clock3,'Window',(r.end-r.start)/60000+' min'],[Radio,state==='Open'?'Time left':state==='Closed'?'Status':'Opens in',state==='Closed'?'Closed':countDown((state==='Open'?r.end:r.start)-now)]]}/>
+ <Metrics items={[[Users,'Checked in',records.length],[GraduationCap,'Departments',new Set(records.map((v:any)=>v.dept.trim().toLowerCase())).size],[Clock3,'Closing time',r.end===manual?'Manual':time(r.end)+' WAT'],[Radio,state==='Scheduled'?'Opens in':state==='Open'&&r.end!==manual?'Time left':'Status',state==='Closed'?'Closed':state==='Open'&&r.end===manual?'Open':countDown((state==='Open'?r.end:r.start)-now)]]}/>
  <section className="sharebox">
  <div className="shareline"><Link2/><div><small>Student link</small><a href={link} target="_blank" rel="noreferrer">{link}</a></div></div>
  <button className="outline" onClick={()=>{E('');rename.current?.showModal()}}><Pencil/>Edit link</button>
@@ -157,7 +166,7 @@ export default function Page(){
  <dialog ref={rename} onClose={()=>E('')}><button aria-label="Cancel" className="icon" onClick={()=>rename.current?.close()}><X/></button><h2>Edit student link</h2>
  <form key={r.slug||r.id} onSubmit={e=>{e.preventDefault();call('rename',Object.fromEntries(new FormData(e.currentTarget)))}}><LinkField initial={r.slug||''}/><small>Links you shared earlier will still work for this class.</small>{alert}<button disabled={busy}>Save link</button></form></dialog>
  <div className="bar control"><h2>Attendance</h2><label className="search"><Search/><input aria-label="Search attendance" placeholder="Name, matric no. or department" type="search" value={filter} onChange={e=>{select([]);filterRows(e.target.value)}}/></label>
- {state!=='Closed'&&<button disabled={busy} className="outline danger" onClick={()=>{if(confirm('Close attendance now? This cannot be undone.'))call('close')}}>Close attendance</button>}
+ {state!=='Closed'&&<button disabled={busy} className="outline danger" onClick={()=>{if(confirm('Close attendance now? Students will no longer be able to submit.'))call('close')}}>Close attendance</button>}
  <button disabled={busy} onClick={()=>call('export')}><Download/>Export CSV</button></div>
  <div className="rosterTools">
  <div>{[false,true].map(flag=><button key={String(flag)} disabled={busy} aria-pressed={removed===flag} onClick={()=>{showRemoved(flag);select([]);filterRows('');notice('')}}>{flag?'Removed':'Present'} ({flag?archived.length:records.length})</button>)}</div>

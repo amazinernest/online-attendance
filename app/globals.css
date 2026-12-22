@@ -121,7 +121,7 @@ em[data-state=Open]{background:#dcfa98;color:#153c2d}em[data-state=Closed]{backg
 .editclass{width:min(540px,95%);padding:27px}
 .editclass label{margin-top:14px}
 .editclass p{font-size:14px}
-.editclass .reopen input{width:19px;height:19px;margin:0;accent-color:#105947;flex:none}
+.desk dialog .reopen input{width:19px;height:19px;margin:0;accent-color:#105947;flex:none}
 .editbuttons button{flex:1;margin-top:20px}
 @media(max-width:720px){.desk .editrow{display:grid;grid-template-columns:1fr auto;gap:12px;padding:16px}.viewclass{display:grid;grid-template-columns:1fr auto;grid-column:1/-1;gap:10px}.viewclass .info{grid-column:1/-1}.viewclass>svg{display:none}.editrow button{grid-column:1/-1;width:100%}.editclass{padding:20px}.editbuttons button{padding:0 8px}}
 
@@ -139,3 +139,5 @@ em[data-state=Open]{background:#dcfa98;color:#153c2d}em[data-state=Closed]{backg
 .roll td label{margin:0;cursor:pointer;font:inherit}
 .roll tr.picked td:first-child{background:#eef8e9}
 @media(max-width:620px){.rosterTools>div,.rosterTools>button{width:100%}.rosterTools>div button{flex:1;padding:0 6px}.roll th,.roll td{padding:12px 8px}}
+
+.desk dialog input[type="datetime-local"]{min-width:0;max-width:100%}
