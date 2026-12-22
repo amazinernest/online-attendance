@@ -141,3 +141,5 @@ em[data-state=Open]{background:#dcfa98;color:#153c2d}em[data-state=Closed]{backg
 @media(max-width:620px){.rosterTools>div,.rosterTools>button{width:100%}.rosterTools>div button{flex:1;padding:0 6px}.roll th,.roll td{padding:12px 8px}}
 
 .desk dialog input[type="datetime-local"]{min-width:0;max-width:100%}
+
+@media(max-width:680px){.desk .control button{flex:1 1 138px;white-space:nowrap}.desk .control .danger{flex-basis:100%}}

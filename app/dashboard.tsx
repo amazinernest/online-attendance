@@ -68,7 +68,22 @@ export default function Page(){
  if(action==='student'&&j.row){try{proof.current=sessionStorage.getItem('proof:'+j.row.id)||'';saveReceipt(Number(sessionStorage.getItem('submitted:'+j.row.id))||0)}catch{}}
  if(action==='rename'){rename.current?.close();C(false)}
  if(!poll||err.startsWith('Connection'))E('')
- if(action==='export'){download(j.row,j.records);return}
+ if(action==='export'){
+ if(params.format!=='pdf'){download(j.row,j.records);return}
+ try{
+ const [{buildRegister},font]=await Promise.all([import('./register-pdf'),fetch('/register-font')])
+ if(!font.ok)throw Error()
+ const bytes=await buildRegister(j.row,j.records,new Uint8Array(await font.arrayBuffer()))
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}))
+ a.download=(j.row.title.replace(/[^a-z0-9]+/gi,'_').slice(0,80)||'Class')+'_Attendance_'+date(j.row.start)+'.pdf'
+ document.body.appendChild(a)
+ a.click()
+ a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ }catch{E('Could not create the PDF. Please try again or export CSV.')}
+ return
+ }
  if(action==='remove'||action==='restore'){
  select([]);notice(j.changed+' attendance '+(j.changed===1?'entry':'entries')+(action==='remove'?' removed.':' restored.'))
  }
@@ -167,7 +182,8 @@ export default function Page(){
  <form key={r.slug||r.id} onSubmit={e=>{e.preventDefault();call('rename',Object.fromEntries(new FormData(e.currentTarget)))}}><LinkField initial={r.slug||''}/><small>Links you shared earlier will still work for this class.</small>{alert}<button disabled={busy}>Save link</button></form></dialog>
  <div className="bar control"><h2>Attendance</h2><label className="search"><Search/><input aria-label="Search attendance" placeholder="Name, matric no. or department" type="search" value={filter} onChange={e=>{select([]);filterRows(e.target.value)}}/></label>
  {state!=='Closed'&&<button disabled={busy} className="outline danger" onClick={()=>{if(confirm('Close attendance now? Students will no longer be able to submit.'))call('close')}}>Close attendance</button>}
- <button disabled={busy} onClick={()=>call('export')}><Download/>Export CSV</button></div>
+ <button className="outline" disabled={busy} onClick={()=>call('export')}><Download/>Export CSV</button>
+ <button disabled={busy} onClick={()=>call('export',{format:'pdf'})}><Download/>Download PDF</button></div>
  <div className="rosterTools">
  <div>{[false,true].map(flag=><button key={String(flag)} disabled={busy} aria-pressed={removed===flag} onClick={()=>{showRemoved(flag);select([]);filterRows('');notice('')}}>{flag?'Removed':'Present'} ({flag?archived.length:records.length})</button>)}</div>
  <button className={removed?'restoreEntries':'removeEntries'} disabled={busy||!picked.length} onClick={changeAttendance}>{removed?'Restore selected':'Remove selected'}{picked.length?' ('+picked.length+')':''}</button>

@@ -4,7 +4,7 @@ import {useState} from 'react'
 const steps=[
  [CalendarPlus,'Create a class','Choose a title and start time. Add a Zoom link if you’re teaching online.'],
  [Link2,'Share one link','Students enter their name, matric number and department on their phones.'],
- [Download,'Save the register','Close attendance yourself or set a closing time. Download the class list as a CSV file for Excel.']
+ [Download,'Save the register','Close attendance yourself or set a closing time. Download the class list as a PDF for printing or a CSV for Excel.']
 ] as const
 const faqs=[
  ['Do my students need accounts?','No. Send them the link for that class. They can mark attendance during the window you set.'],
@@ -25,7 +25,7 @@ export default function Landing(){
  <div className="art"><img src="/reader.webp" alt="Green robot carrying a stack of books" fetchPriority="high"/>
  <div className="glass g1"><i><Clock3/></i><div><strong>Flexible</strong>Closing time</div></div>
  <div className="glass g2"><i><Users/></i><div><strong>One link</strong>Per class</div></div>
- <div className="glass g3"><i><FileSpreadsheet/></i><div><strong>CSV export</strong>Ready for Excel</div></div>
+ <div className="glass g3"><i><FileSpreadsheet/></i><div><strong>PDF &amp; CSV</strong>Export register</div></div>
  </div></div></div></div>
  <div className="bound">
  <section className="how" id="steps"><span className="tag">How it works</span><h2>From your first class to<br/>a complete register</h2><div className="three">{steps.map(([Icon,title,desc],i)=><article key={title}><Icon size={34}/><span>0{i+1}</span><h3>{title}</h3><p>{desc}</p></article>)}</div></section>
