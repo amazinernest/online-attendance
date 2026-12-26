@@ -55,6 +55,7 @@
 .three article,.learners{border-radius:24px;padding:40px;background:#f1f5ef}
 .three article:nth-child(2){background:var(--lime)}
 .three article:nth-child(3){color:white;background:#0b352b}
+.three article:nth-child(3) h3{color:white}
 .three article span{float:right}
 .front h3{font-size:30px;margin:46px 0 12px}
 .front p{color:inherit;opacity:.83;line-height:1.6}
